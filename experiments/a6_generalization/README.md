@@ -5,7 +5,7 @@ The handout is distributed separately. The report is due **November 19, 2026, at
 [course schedule](https://deep-learning-alchemy.github.io/). Submit it on Gradescope.
 
 Reference histories are in [hashimoto-group/public-alchemy-a6](https://wandb.ai/hashimoto-group/public-alchemy-a6/overview).
-The shared Modal environment is `cs312-shared-data`, volume `hard-dl-dclm-v1`.
+On the cluster, `python -m cluster.prepare_data` downloads the reference files once.
 
 The setting is 30,000 DNA chunks of length 1,024 (30.72M tokens including BOS),
 with a separate 1,000-chunk validation set. The vocabulary has 19 tokens.
@@ -26,15 +26,14 @@ uses 1/4/16 passes on 30k chunks in 4(a), and 16 passes across sample counts in 
 
 Read [RELEASE_PLAN.md](RELEASE_PLAN.md) for exact supplied files and the experiments students train. Small validation-only reference JSONs are included
 in `references/`. Large datasets/checkpoints/predictions are intentionally not
-checked into Git. Set `A6_REFERENCE_ROOT` for a local copy; on Modal the existing course setup
-mounts the references read-only at `/root/shared_data/a6_generalization/v1`.
+checked into Git. Set `A6_REFERENCE_ROOT` for a local copy; cluster jobs set it to the copy on cluster storage.
 `common.manifest()` reads the published file/checksum manifest. Original
 pretraining datasets, architecture runs and dropout banks are not supplied.
 
 ## Use your own GPU
 
 Follow the [local GPU setup](../../gpu/README.md), then download the same released
-files as the Modal mount from [Hugging Face](https://huggingface.co/datasets/kothasuhas/dl_alchemy_a6_generalization)
+files from [Hugging Face](https://huggingface.co/datasets/kothasuhas/dl_alchemy_a6_generalization)
 (about 2.25 GB; no account or token required). Run from the repository root:
 
 ```bash
@@ -60,7 +59,7 @@ uv run python -m experiments.a6_generalization.quadratic_fit --output plots/a6_g
 fit sensitivity before interpreting an extrapolated floor. `ensemble_losses`
 averages probabilities over every member subset; K1 is mean single-model NLL.
 `p2_regularization.ensemble_curve()` reads the supplied no-dropout per-K chunk
-losses directly from Git without loading logits or contacting Modal.
+losses directly from Git without loading logits.
 `chunk_bootstrap` resamples the same chunks across methods/K; it does not measure
 uncertainty from additional training seeds.
 
@@ -74,22 +73,20 @@ from experiments.a6_generalization.training import train, launch
 
 cfg = Config(name='my-baseline')
 print(cfg)  # Review before allocating a GPU.
-launch(cfg)  # Detached Modal H100, configured course environment.
+launch(cfg)  # On RCP, logging to W&B.
 # train(cfg)           # Your local CUDA GPU instead.
 ```
 
 Nothing launches on import. Running a problem module prints example configs;
 P1 also plots its small supplied reference bundle. Start with one run and edit
 configurations rather than launching every cross product at once. Use a distinct
-`name` per recipe/seed. Local paths use `A6_REFERENCE_ROOT`; the Modal
-mount is `/root/shared_data/a6_generalization/v1`.
+`name` per recipe/seed. Local paths use `A6_REFERENCE_ROOT`.
 
 The small A6 loop in `training.py` uses the course transformer and A5 model
 classes. It shows microbatch accumulation, causal NLL, validation, the warmup and
 linear/constant schedules, and SAM's perturb/update directly. Histories and final
 weights are written under your model directory (`a6/<name>`). It is a single-GPU
-starter with final checkpoints; use the repository's native trainer if extending
-to distributed/resumable infrastructure.
+starter. Progress is saved at each of its 16 evaluations, so a preempted run resumes.
 
 Attention dropout changes attention probabilities only and is disabled during
 validation. Hyperball projects each Linear weight tensor using its Frobenius norm
@@ -112,7 +109,7 @@ Part 4(c) focuses on related DNA. `adaptation` accepts `full`,
 trainable). `full` and `toward_initialization` update all parameters. No pretraining
 run is required: the three 10B-token initializations are supplied; their original pretraining datasets are not shared yet.
 
-Synthetic CPU checks, with no Modal or W&B access:
+Synthetic CPU checks, with no cluster or W&B access:
 
 ```bash
 uv run python -m unittest discover -s tests -p 'test_a6_*.py' -v

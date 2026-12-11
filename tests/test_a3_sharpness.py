@@ -133,7 +133,7 @@ class SharpnessTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             heldout_rows(TrainConfig(num_train_sequences=700_000))
 
-    def test_logger_instance_survives_modal_transport(self):
+    def test_logger_instance_survives_cluster_transport(self):
         loggers = importable_metric_loggers((MetricLogger(AFTER_BACKWARD, SharpnessLogger(every=7, probe="heldout")),))
         restored = pickle.loads(pickle.dumps(loggers))[0].fn
         self.assertIsInstance(restored, SharpnessLogger)

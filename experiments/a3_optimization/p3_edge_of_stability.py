@@ -7,7 +7,7 @@ logging/sharpness/*. Read the results back with experiments.a3_optimization.shar
 """
 
 from metric_logging import AFTER_BACKWARD, MetricLogger
-from modal_train import launch_training_jobs
+from cluster.launch import launch_training_jobs
 from sharpness_logging import SharpnessLogger
 from train import TrainConfig
 

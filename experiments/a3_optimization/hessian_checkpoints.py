@@ -1,7 +1,7 @@
 """Checkpoints, the probe, and validation rows for Problem 4, Inside the Hessian.
 
-Two runs ship with the handout, each with model and optimizer state at the 13 steps in
-STEPS (step 0 is rebuilt from the run's seed):
+Two reference runs, which train_reference_runs.py trains once, have model and optimizer
+state at the 13 steps in STEPS (step 0 is rebuilt from the run's seed):
 
 * "adamw": the default d8 recipe (AdamW, peak LR 3e-3, weight decay 0.1, linear decay).
 * "sgdm":  SGD with momentum 0.9, peak LR 1, no weight decay, same schedule and data.
@@ -30,8 +30,7 @@ SHIPPED = {
     "adamw": "model-d8-lr0.003-tok614M-a3-curvature-v1-base-s42",
     "sgdm": "model-d8-lr1.0-tok614M-wd0.0-sgd-a3-curvature-v1-sgdm-lr1",
 }
-# Where the shipped runs live: the course's read-only shared volume on Modal.
-SHIPPED_ROOT = Path(os.environ.get("A3_HESSIAN_RUNS", "/root/shared_data/a3_hessian/runs"))
+SHIPPED_ROOT = Path(os.environ.get("A3_HESSIAN_RUNS", MODEL_DIR))
 
 TOKENS_PER_STEP = 64 * 1024
 # 0, 0.2M, 1M, 4M, 10M, 20M, 50M, 100M, 200M, 300M, 400M, 500M, 614M tokens
@@ -49,8 +48,8 @@ def run_dir(run):
         path = SHIPPED_ROOT / SHIPPED[run]
         if not path.exists():
             raise FileNotFoundError(
-                f"Shipped run {run!r} not found at {path}. On Modal it is on the shared course "
-                "volume; elsewhere set A3_HESSIAN_RUNS to the directory that holds it.")
+                f"Reference run {run!r} not found at {path}. Train it with `python -m "
+                "experiments.a3_optimization.train_reference_runs`, or set A3_HESSIAN_RUNS.")
         return path
     path = Path(run) if Path(run).is_absolute() else Path(MODEL_DIR) / run
     if not (path / "metadata.json").exists():

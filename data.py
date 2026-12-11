@@ -131,9 +131,8 @@ class PreprocessedTokenDataset:
         metadata_path = self.path / METADATA_FILE
         if not metadata_path.exists():
             raise FileNotFoundError(
-                f"Missing {metadata_path}. Non-Modal users only: run "
-                "`python download_data.py` first. Modal users should check shared "
-                "data access."
+                f"Missing {metadata_path}. On the cluster, run `python -m cluster.prepare_data` "
+                "once; on this machine, run `python -m download_data`."
             )
 
         self.metadata = json.loads(metadata_path.read_text())
@@ -159,9 +158,8 @@ class PreprocessedTokenDataset:
         token_path = self.path / self.metadata.get("token_file", TOKEN_FILE)
         if not token_path.exists():
             raise FileNotFoundError(
-                f"Missing {token_path}. Non-Modal users only: run "
-                "`python download_data.py` first. Modal users should check shared "
-                "data access."
+                f"Missing {token_path}. On the cluster, run `python -m cluster.prepare_data` "
+                "once; on this machine, run `python -m download_data`."
             )
         self.tokens = np.memmap(
             token_path,

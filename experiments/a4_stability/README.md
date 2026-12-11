@@ -1,7 +1,7 @@
 # Assignment 4: depth and time
 
 Start with the repository [setup guide](../../README.md). Commands run from the
-repository root and use your usual data, W&B settings, and Modal environment.
+repository root and use your usual data and W&B settings.
 
 | Problem | Model definitions |
 |---|---|
@@ -38,20 +38,20 @@ are provided. For P4, train the base GRU, choose and implement your own ablation
 and develop a new update. The starter includes the GRU implementation without
 predefined component ablations. Reuse P1/P2's additive and tanh baselines.
 
-P1/P2 checkpoints are in `cs312-shared-data`, volume `hard-dl-dclm-v1`, mounted
-read-only at `/root/shared_data/a4_stability`. Its `manifest.json` lists
+The P1/P2 checkpoints are on the course's Modal volume, which this setup cannot read;
+train the ones you need (see below). There, `manifest.json` lists
 all outcomes, public run links, model definitions, and available checkpoints.
 Finite completed runs have final weights and an `early/` checkpoint from
 step 100. A divergent run has an outcome and W&B link, without final weights.
 The manifest contains only P1/P2 outcomes.
 
-Names are identical in W&B, on Modal, and locally, for example:
+Names are identical in W&B, on the cluster, and locally, for example:
 `a4-rnn-no-residual-lr0.001`.
 
 ## Measure an existing checkpoint
 
-[measure_default.py](measure_default.py) is a complete example: load the
-released default d8, take a held-out input, compute depth/attention gradients
+[measure_default.py](measure_default.py) is a complete example: load your
+trained default d8 (`launch_one('d8', .003)`), take a held-out input, compute depth/attention gradients
 and paired context-removal losses, and save the returned JSON locally.
 
 ```bash
@@ -70,8 +70,8 @@ Edit the single call at the bottom of a problem file, then run that module:
 
 ```python
 from experiments.a4_stability.sweeps import launch_one, launch
-launch_one('rnn', .001)                    # One run on Modal.
-launch(('rnn',))                          # Its five-rate sweep on Modal.
+launch_one('rnn', .001)                    # One run on RCP.
+launch(('rnn',))                          # Its five-rate sweep on RCP.
 launch(('rnn',), dry_run=True)            # Print names/configs only.
 launch_one('rnn', .001, local=True)        # The same run on a local GPU.
 ```

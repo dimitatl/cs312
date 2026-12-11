@@ -43,9 +43,9 @@ uv run python -m experiments.a3_optimization.p4_inside_the_hessian fetch
 ```
 
 Hessian probes are substantially more expensive than ordinary evaluation. The
-starters document approximate costs. Problem 4 writes results to your writable
-Modal Volume and fetches them into `results/` in this directory. Those outputs
-and plots are ignored by Git and excluded from Modal source uploads.
+starters document approximate costs. Problem 4 writes results to cluster
+storage and fetches them into `results/` in this directory. Those outputs and plots are
+ignored by Git and excluded from the code copied to the cluster.
 
 ## Training Controls
 
@@ -73,32 +73,27 @@ training subset and rejects a training subset that overlaps it.
 
 ## Provided Checkpoints
 
-Problem 4's `adamw` and `sgdm` aliases read from the existing shared data Volume
-`hard-dl-dclm-v1` in `cs312-shared-data`, mounted read-only at:
+Problem 4's `adamw` and `sgdm` aliases are course runs stored on Modal. Train your own
+copies once, before measuring them:
 
-```text
-/root/shared_data/a3_hessian/runs/
+```bash
+uv run python -m experiments.a3_optimization.train_reference_runs
 ```
 
 Each run contains metadata and model/optimizer checkpoints at steps
 `3, 15, 61, 153, 305, 763, 1526, 3052, 4578, 6104, 7630, 9375`.
-Step 0 is reconstructed from the recorded model seed. You do not need to copy
-these files to your personal Volume or modify the shared environment.
+Step 0 is reconstructed from the recorded model seed.
 
-Non-Modal users only: set `A3_HESSIAN_RUNS` to a local directory containing the
-two provided run directories, then add `--local` to Problem 4 measurement
-commands. Training configs also work with `train(config)` on a local GPU; see
+To measure on your own GPU, set `A3_HESSIAN_RUNS` to a local directory containing the
+two run directories, then add `--local` to Problem 4 measurement commands. Training configs also work with `train(config)` on a local GPU; see
 [gpu/README.md](../../gpu/README.md).
 
-The [personal-workspace setup](../../README_MODAL_OWN_WORKSPACE.md) downloads
-the dataset, not these course checkpoints. Outside the course workspace,
-Problem 4 requires checkpoint copies from the staff or checkpoints you train
-yourself. The loader also accepts your own run names or paths.
+The loader also accepts your own run names or paths.
 
 ## Checks
 
 The numerical and small training tests use synthetic data on CPU, without
-launching Modal jobs or contacting W&B:
+launching jobs or contacting W&B:
 
 ```bash
 uv run python -m unittest discover -s tests -p 'test_a3_*.py' -v

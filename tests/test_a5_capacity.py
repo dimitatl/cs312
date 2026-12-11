@@ -42,7 +42,7 @@ class Algorithms(unittest.TestCase):
         from experiments.a5_capacity.p1_depth_width import best, runs, load_history, manifest
         with tempfile.TemporaryDirectory() as folder:
             root=Path(folder)
-            with self.assertRaisesRegex(FileNotFoundError,'Mount the course shared-data volume'):
+            with self.assertRaisesRegex(FileNotFoundError,'No A5 reference manifest'):
                 manifest(root)
             rows=[dict(depth=8,width=512,seed=42,val_loss=loss,checkpoint=checkpoint,
                        cell_id=str(i),history='history.json.gz')

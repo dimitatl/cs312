@@ -1,9 +1,11 @@
-"""Small single-GPU A6 loop. Local and Modal runs call exactly this function."""
+"""Small single-GPU A6 loop. Local and cluster runs call exactly this function."""
 
 from dataclasses import asdict
 from pathlib import Path
 import json
 import math
+import os
+from uuid import uuid4
 import numpy as np
 import torch
 from torch.nn import functional as F
@@ -50,7 +52,56 @@ def evaluate(model, rows, batch=8, device='cuda', predictions=None):
     return float(np.mean(losses))
 
 
-def train(config, *, root=None, output=None, device='cuda'):
+def save_progress(path, config, step, model, optimizer, history):
+    state = dict(
+        config=asdict(config),
+        step=step,
+        model=model.state_dict(),
+        optimizer=optimizer.state_dict(),
+        history=history,
+        rng=torch.get_rng_state(),
+        cuda_rng=torch.cuda.get_rng_state() if torch.cuda.is_available() else None,
+    )
+    partial = path.with_name(path.name + '.partial')
+    torch.save(state, partial)
+    os.replace(partial, path)
+
+
+def load_progress(path, config, model, optimizer):
+    """Restore an interrupted run in place; returns (completed steps, history)."""
+    if not path.exists():
+        return 0, []
+    state = torch.load(path, map_location='cpu', weights_only=False)
+    if state['config'] != asdict(config):
+        raise ValueError(f'{path} is from a different recipe; choose a new run name.')
+    model.load_state_dict(state['model'])
+    optimizer.load_state_dict(state['optimizer'])
+    torch.set_rng_state(state['rng'])
+    if state['cuda_rng'] is not None and torch.cuda.is_available():
+        torch.cuda.set_rng_state(state['cuda_rng'])
+    print(f"Resuming {config.name} after step {state['step']}", flush=True)
+    return state['step'], state['history']
+
+
+def start_wandb(config, output):
+    import wandb
+    from utils import WANDB_ENTITY, WANDB_PROJECT
+
+    id_file = output / 'wandb_id.txt'  # A resumed run continues the same W&B run.
+    if not id_file.exists():
+        id_file.write_text(uuid4().hex[:8])
+    return wandb.init(
+        entity=WANDB_ENTITY,
+        project=WANDB_PROJECT,
+        name=f'a6-{config.name}',
+        id=id_file.read_text(),
+        resume='allow',
+        config=asdict(config),
+        tags=['a6'],
+    )
+
+
+def train(config, *, root=None, output=None, device='cuda', wandb_online=False):
     c = config
     if c.schedule not in ('linear', 'constant') or c.epochs < 1 or c.batch < 1 or c.micro_batch < 1:
         raise ValueError('Use linear/constant schedules, positive epochs and batch sizes.')
@@ -77,8 +128,10 @@ def train(config, *, root=None, output=None, device='cuda'):
     output.mkdir(parents=True, exist_ok=True)
     if (output / 'model.pt').exists():
         raise FileExistsError('Choose a new run name/output directory.')
-    history = []
-    for step in range(total):
+    progress = output / 'latest.pt'
+    start_step, history = load_progress(progress, c, model, optimizer)
+    wandb_run = start_wandb(c, output) if wandb_online else None
+    for step in range(start_step, total):
         # Native schedule semantics: step0 LR0, common 4,800-sequence warmup.
         if warmup and step < warmup:
             multiplier = step / warmup
@@ -147,28 +200,42 @@ def train(config, *, root=None, output=None, device='cuda'):
             history.append(point)
             (output / 'history.json').write_text(json.dumps(history, indent=2) + '\n')
             print(point, flush=True)
+            if wandb_run is not None:
+                wandb_run.log(
+                    dict(
+                        optimizer_step=step,
+                        val_loss=point['validation_nll'],
+                        epochs=point['epochs'],
+                        learning_rate=optimizer.param_groups[0]['lr'],
+                    )
+                )
+            save_progress(progress, c, step + 1, model, optimizer, history)
     torch.save(dict(model=model.cpu().state_dict(), config=asdict(c)), output / 'model.pt')
     (output / 'config.json').write_text(json.dumps(asdict(c), indent=2) + '\n')
+    progress.unlink(missing_ok=True)
+    if wandb_run is not None:
+        wandb_run.finish()
     return history
 
 
 def run(config):
-    from modal_utils import MODAL_MODEL_DIR, user_volume
+    """Cluster worker."""
+    from utils import MODEL_DIR
 
-    try:
-        return train(config, output=Path(MODAL_MODEL_DIR) / 'a6' / config.name)
-    finally:
-        user_volume.commit()
+    output = Path(MODEL_DIR) / 'a6' / config.name
+    if (output / 'model.pt').exists():
+        print(f'{output} is already trained; use a new run name to train again.')
+        return json.loads((output / 'history.json').read_text())
+    return train(config, output=output, wandb_online=True)
 
 
-def launch(config, gpu='H100'):
-    import modal
-    from modal_utils import app, build_image, VOLUME_MOUNTS, MODAL_ENVIRONMENT
+def launch(config, gpu=None):
+    from cluster.launch import check_wandb_entity, launch as launch_on_cluster
 
-    remote = app.function(
-        image=build_image(), volumes=VOLUME_MOUNTS, gpu=gpu, cpu=4, memory=32768, timeout=24 * 3600
-    )(run)
-    with modal.enable_output(), app.run(environment_name=MODAL_ENVIRONMENT, detach=True):
-        call = remote.spawn(config)
-        print('Modal call:', call.object_id)
-        return call.object_id
+    check_wandb_entity()
+    return launch_on_cluster(
+        [('experiments.a6_generalization.training:run', (config,), {})],
+        name=f'a6-{config.name}',
+        gpu=gpu,
+        wandb=True,
+    )

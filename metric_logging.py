@@ -185,7 +185,7 @@ def metric_fn_import_path(fn: MetricFnSpec) -> str:
         module_name = getattr(main_spec, "name", "") or module_name
     if not module_name or not qualname or "<locals>" in qualname:
         raise ValueError(
-            "Metric logger functions used with Modal must be module-level functions "
+            "Metric logger functions used in cluster jobs must be module-level functions "
             "or explicit import paths like 'my_module:my_logger'."
         )
     return f"{module_name}:{qualname}"

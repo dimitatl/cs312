@@ -1,4 +1,4 @@
-"""P1/P2 reference grid and configs for students' local GPU or Modal runs.
+"""P1/P2 reference grid and configs for students' local GPU or cluster runs.
 
 Edit the call at the bottom, or import config(), learning_rates(), and launch().
 Students use their own W&B project from utils.py, as usual.
@@ -11,7 +11,6 @@ from .common import training_config
 
 LR_FACTORS = (.25, .5, 1., 2., 4.)
 PUBLIC_PROJECT = 'hashimoto-group/public-alchemy-a4'
-SHARED_ROOT = '/root/shared_data/a4_stability'
 
 
 @dataclass(frozen=True)
@@ -56,7 +55,7 @@ def run_name(name, lr):
 
 
 def config(name, lr=None, **overrides):
-    """One normal TrainConfig. This controls local names, Modal names, and W&B."""
+    """One normal TrainConfig. This controls local names, cluster names, and W&B."""
     variant = VARIANTS[name]
     lr = variant.center if lr is None else lr
     options = dict(run_name=run_name(name, lr), run_name_suffix=None,
@@ -83,8 +82,8 @@ def launch(names=('d8',), *, rates=None, local=False, dry_run=False, **overrides
         for cfg in configs:
             train(cfg)
     else:
-        from modal_train import launch_training_jobs
-        return launch_training_jobs(configs, max_parallel_runs=min(2, len(configs)))
+        from cluster.launch import launch_training_jobs
+        return launch_training_jobs(configs)
 
 
 def launch_one(name='d8', lr=None, **kwargs):

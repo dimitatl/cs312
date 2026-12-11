@@ -1,15 +1,14 @@
-# Non-Modal GPU Guide
+# Local GPU Guide
 
-This repo is still usable without Modal. Modal is only the default course launch
-path. The core training entrypoint is the normal Python function
+The default launch path is the RCP cluster ([README](../README.md)), but the repo also
+runs on your own GPU. The core training entrypoint is the normal Python function
 `train(TrainConfig(...))`, and it runs on local CUDA when `torch.cuda.is_available()`
 is true.
 
 ## Viability
 
-The non-Modal path is viable:
+The local path is viable:
 
-- training does not require Modal;
 - training reads raw `.bin` token files through a NumPy memmap;
 - checkpoints and final models save to a local `model_dir`;
 - W&B can use your normal local `wandb login`;
@@ -17,7 +16,7 @@ The non-Modal path is viable:
 - multiple visible CUDA GPUs run through `torch.nn.DataParallel`, with compile
   disabled.
 
-The main thing a non-Modal user must do is download the data locally and choose
+The main thing you must do is download the data locally and choose
 local storage directories.
 
 ## Setup
@@ -43,7 +42,7 @@ slow for normal use.
 ## Configure Local Storage
 
 Open [../utils.py](../utils.py) and edit the student-facing block near the top.
-For a non-Modal GPU user, the important fields are:
+The important fields are:
 
 ```python
 CONFIG_WANDB_ENTITY = "YOUR_WANDB_USERNAME_OR_TEAM"
@@ -132,7 +131,7 @@ uv run python -m gpu.local_default_train
 
 ## W&B
 
-Modal secrets are not used outside Modal. For local GPU runs:
+For local GPU runs:
 
 ```bash
 uv run wandb login

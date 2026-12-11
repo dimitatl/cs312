@@ -989,4 +989,7 @@ def train(config):
     if config.wandb_online:
         wandb.finish(exit_code=255 if interrupted else 0)
 
+    if interrupted:
+        # Exit nonzero so that the scheduler restarts, and so resumes, a preempted job.
+        raise SystemExit(128 + interrupt_state.received_signal)
     return base_model

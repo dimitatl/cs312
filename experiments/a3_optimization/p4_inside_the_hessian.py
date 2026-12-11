@@ -1,8 +1,9 @@
 """Problem 4: Inside the Hessian.
 
-Each stage launches its jobs on Modal and returns; re-running a stage launches only the
-jobs whose results are not on your volume yet. `fetch` downloads every finished result.
+Each stage launches its jobs on RCP and returns; re-running a stage launches only the
+jobs whose results are not on the cluster yet. `fetch` downloads every finished result.
 
+    uv run python -m experiments.a3_optimization.train_reference_runs             # first, once
     uv run python -m experiments.a3_optimization.p4_inside_the_hessian a          # part (a)
     uv run python -m experiments.a3_optimization.p4_inside_the_hessian b-rescale  # part (b)
     uv run python -m experiments.a3_optimization.p4_inside_the_hessian b-train
@@ -96,7 +97,7 @@ def main():
     parser.add_argument("--local", action="store_true", help="run on this machine's GPU")
     args = parser.parse_args()
     if args.stage == "b-train":
-        from modal_train import launch_training_jobs
+        from cluster.launch import launch_training_jobs
 
         launch_training_jobs(RUNS)
     elif args.stage == "fetch":

@@ -1,4 +1,4 @@
-"""Short editable experiment definitions. Use the native recipe for local GPU or Modal runs."""
+"""Short editable experiment definitions. Use the native recipe for local GPU or cluster runs."""
 from dataclasses import replace
 from copy import deepcopy
 from train import TrainConfig
@@ -106,30 +106,22 @@ def train(config):
 
 
 def run(config):
-    """Modal worker; regenerate SpamLang because host caches are not uploaded."""
-    from modal_utils import MODAL_MODEL_DIR, user_volume
+    """Cluster worker; regenerate SpamLang because local caches are not uploaded."""
+    from utils import MODEL_DIR
     if config.train_dataset.tag == 'spam':
         from .p2_readout import training_config
         data = training_config(config.model_config.vocab_size, config.model_config.hidden_size,
                                root='/tmp/a5_capacity/spam')
         config = replace(config, train_dataset=data.train_dataset, val_dataset=data.val_dataset)
-    try:
-        train(replace(config, model_dir=str(MODAL_MODEL_DIR)))
-        return dict(run_name=config.run_name, checkpoint=str(MODAL_MODEL_DIR/config.run_name))
-    finally:
-        user_volume.commit()
+    train(replace(config, model_dir=MODEL_DIR))
+    return dict(run_name=config.run_name, checkpoint=f'{MODEL_DIR}/{config.run_name}')
 
 
-def launch(config, gpu='H100'):
-    import modal
-    from modal_utils import app, build_image, VOLUME_MOUNTS, MODAL_ENVIRONMENT, secrets
-    remote = app.function(image=build_image(), volumes=VOLUME_MOUNTS,
-                          secrets=secrets(include_wandb=config.wandb_online),
-                          gpu=gpu, cpu=8, memory=32768, timeout=24*3600)(run)
-    with modal.enable_output(), app.run(environment_name=MODAL_ENVIRONMENT, detach=True):
-        call = remote.spawn(config)
-        print('Modal call:', call.object_id, 'run:', config.run_name)
-        return call.object_id
+def launch(config, gpu=None):
+    from cluster.launch import check_training_configs, launch as launch_on_cluster
+    check_training_configs([config])
+    return launch_on_cluster([('experiments.a5_capacity.sweeps:run', (config,), {})],
+                             name=config.run_name, gpu=gpu, wandb=config.wandb_online)
 
 
 def launch_one(name='dense', lr=.003, *, local=False, dry_run=False, **overrides):

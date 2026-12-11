@@ -71,19 +71,10 @@ def pairs():
 
 
 def check_prefix_checkpoints(prefix=PREFIX):
-    """Fail before launching if the prefix's kept checkpoints are not on the volume yet."""
-    from pathlib import PurePosixPath
+    """Fail before launching if the prefix's kept checkpoints are not on the cluster yet."""
+    from cluster import config, remote
 
-    from modal.exception import NotFoundError
-
-    from modal_train import _model_volume_path
-    from modal_utils import user_volume
-
-    try:
-        entries = user_volume.listdir(_model_volume_path(training_run_name(prefix)))
-    except NotFoundError:
-        entries = []
-    names = {PurePosixPath(entry.path).name for entry in entries}
+    names = set(remote.list_dir(f"{config.MODEL_DIR}/{training_run_name(prefix)}"))
     missing = [step for step in prefix.keep_checkpoint_steps if f"step_{step}.pt" not in names]
     if missing:
         raise SystemExit(
@@ -103,18 +94,18 @@ def main():
     parser.add_argument("stage", choices=("prefix", "branches", "measure"))
     args = parser.parse_args()
     if args.stage == "prefix":
-        from modal_train import launch_training_jobs
+        from cluster.launch import launch_training_jobs
 
         launch_training_jobs([PREFIX])
     elif args.stage == "branches":
-        from modal_train import launch_training_jobs
+        from cluster.launch import launch_training_jobs
 
         check_prefix_checkpoints()
         launch_training_jobs([run for runs in BRANCHES.values() for run in runs])
     else:
-        from experiments.a3_optimization.connectivity import measure_pairs_on_modal
+        from experiments.a3_optimization.connectivity import measure_pairs_on_cluster
 
-        rows = measure_pairs_on_modal(pairs())
+        rows = measure_pairs_on_cluster(pairs())
         RESULTS_PATH.parent.mkdir(parents=True, exist_ok=True)
         RESULTS_PATH.write_text(json.dumps(rows, indent=2) + "\n")
         print(f"Wrote {len(rows)} cells to {RESULTS_PATH}")

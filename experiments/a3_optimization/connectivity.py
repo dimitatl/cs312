@@ -11,16 +11,6 @@ import math
 from pathlib import Path
 from types import SimpleNamespace
 
-import modal
-
-from modal_utils import (
-    MODAL_ENVIRONMENT,
-    MODAL_MODEL_DIR,
-    VOLUME_MOUNTS,
-    build_image,
-    timestamped_modal_app_name,
-)
-
 ALPHAS = (0.0, 0.25, 0.5, 0.75, 1.0)
 EVAL_BATCH_SIZE = 64
 
@@ -90,8 +80,10 @@ def measure_pair(
     return row
 
 
-def measure_pairs(pairs, *, model_dir, **kwargs):
+def measure_pairs(pairs, *, model_dir=None, **kwargs):
     """pairs: list of ((run_a, step_a), (run_b, step_b)); returns one row per pair."""
+    if model_dir is None:
+        from utils import MODEL_DIR as model_dir
     rows = []
     for (run_a, step_a), (run_b, step_b) in pairs:
         row = measure_pair(
@@ -105,20 +97,10 @@ def measure_pairs(pairs, *, model_dir, **kwargs):
     return rows
 
 
-app = modal.App("dl-alchemy-a3-connectivity")
+def measure_pairs_on_cluster(pairs):
+    """Run measure_pairs in one RCP job, against the checkpoints on cluster storage."""
+    from cluster.launch import run_and_wait
 
-
-@app.function(image=build_image(), volumes=VOLUME_MOUNTS, gpu="H100", timeout=6 * 60 * 60)
-def _measure_pairs_remote(pairs, kwargs):
-    pairs = [tuple(tuple(ref) for ref in pair) for pair in pairs]
-    return measure_pairs(pairs, model_dir=str(MODAL_MODEL_DIR), **kwargs)
-
-
-def measure_pairs_on_modal(pairs, **kwargs):
-    """Run measure_pairs on one Modal H100 against your Modal checkpoint volume."""
-    with modal.enable_output():
-        with app.run(
-            name=timestamped_modal_app_name("dl-alchemy-a3-connectivity"),
-            environment_name=MODAL_ENVIRONMENT,
-        ):
-            return _measure_pairs_remote.remote(pairs, kwargs)
+    return run_and_wait(
+        "experiments.a3_optimization.connectivity:measure_pairs", pairs, name="a3-connectivity"
+    )

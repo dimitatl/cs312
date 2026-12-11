@@ -3,7 +3,6 @@ import os
 import random
 from contextlib import nullcontext
 from dataclasses import dataclass, replace
-from datetime import datetime, timezone
 from pathlib import Path
 
 import numpy as np
@@ -14,21 +13,15 @@ from model_config import validate_precision
 
 REPO_ROOT = Path(__file__).resolve().parent
 
-# Student-facing configuration. Most students only edit these three lines.
-CONFIG_MODAL_ENVIRONMENT = "YOUR_MODAL_ENVIRONMENT"
-CONFIG_WANDB_ENTITY = "YOUR_WANDB_USERNAME_OR_TEAM"
-CONFIG_WANDB_PROJECT = "assignments"
+# Your W&B account. Cluster settings are in cluster/config.py.
+CONFIG_WANDB_ENTITY = "dimitra-tatli-epfl"
+CONFIG_WANDB_PROJECT = "cs312"
 
-# Non-Modal users only: advanced local path overrides.
-# Leave these as None to use the default local directories.
+# Paths for runs on this machine; None uses the default local directories.
+# Cluster jobs get theirs from cluster/start_job.sh.
 CONFIG_SCRATCH_ROOT = None
 CONFIG_MODEL_DIR = None
 CONFIG_DATA_DIR = None
-
-# Instructors usually leave these alone.
-CONFIG_MODAL_WANDB_SECRET = "dl-alchemy-wandb"
-CONFIG_MODAL_APP_NAME = "dl_alchemy"
-CONFIG_MODAL_VOLUME_NAME = None
 
 
 def _present(value):
@@ -51,11 +44,6 @@ def config_str(name, *env_names, default=None):
     return None if value is None else str(value)
 
 
-def timestamped_modal_app_name(base_name: str) -> str:
-    timestamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
-    return f"{base_name}-{timestamp}"
-
-
 @dataclass(frozen=True)
 class UserConfig:
     wandb_entity: str
@@ -72,47 +60,6 @@ class UserConfig:
 
 def get_user():
     return os.environ.get("USER") or os.environ.get("USERNAME") or "unknown"
-
-
-def running_on_modal():
-    return os.environ.get("MODAL_IS_REMOTE") == "1"
-
-
-def modal_user_config():
-    data_dir = config_str(
-        "MODAL_DATA_DIR",
-        "DL_ALCHEMY_MODAL_DATA_DIR",
-        default="/root/data",
-    )
-    repo_dir = config_str(
-        "MODAL_REPO_DIR",
-        "DL_ALCHEMY_MODAL_REPO_DIR",
-        default="/root/assignments",
-    )
-    model_dir = config_str(
-        "MODAL_MODEL_DIR",
-        "DL_ALCHEMY_MODAL_MODEL_DIR",
-        default=f"{data_dir}/ckpts",
-    )
-    return UserConfig(
-        wandb_entity=config_str(
-            "CONFIG_WANDB_ENTITY",
-            "WANDB_ENTITY",
-            default="",
-        ),
-        wandb_project=config_str(
-            "CONFIG_WANDB_PROJECT",
-            "WANDB_PROJECT",
-            default="assignments",
-        ),
-        model_dir=model_dir,
-        repo_dir=repo_dir,
-        slurm_log_dir=f"{data_dir}/slurmjobs",
-        temp_script_dir=f"{repo_dir}/temp_scripts",
-        uv_path="uv",
-        uv_project_environment="/root/.venv",
-        uv_cache_dir=f"{data_dir}/uv",
-    )
 
 
 def default_local_user_config(user):
@@ -161,8 +108,6 @@ def default_local_user_config(user):
 
 
 def get_user_config(user=None):
-    if user is None and running_on_modal():
-        return modal_user_config()
     user = user or get_user()
     config = default_local_user_config(user)
     return replace(

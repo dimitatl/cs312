@@ -3,7 +3,7 @@
     uv run python -m experiments.a3_optimization.p2_river_valley
 """
 
-from modal_train import launch_training_jobs
+from cluster.launch import launch_training_jobs
 from train import TrainConfig
 
 

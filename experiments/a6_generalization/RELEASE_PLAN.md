@@ -4,8 +4,7 @@ Public reference project: [hashimoto-group/public-alchemy-a6](https://wandb.ai/h
 The release contains 48 distinct training runs after reusing shared controls.
 Their W&B histories are imports of the original recorded validation callbacks.
 
-Modal uses environment `cs312-shared-data`, volume `hard-dl-dclm-v1`.
-The read-only student mount is `/root/shared_data/a6_generalization/v1`.
+The files are on Hugging Face; `python -m cluster.prepare_data` downloads them to the cluster.
 `manifest.json` lists source IDs, W&B URLs, file sizes and SHA256 checksums.
 Small validation-only reference bundles are also included here in Git.
 

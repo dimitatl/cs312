@@ -1,16 +1,18 @@
-"""Measure a trained default d8 from the course's read-only shared volume.
+"""Measure a trained default d8, which you train once with sweeps.launch_one('d8', .003).
 
     uv run python -m experiments.a4_stability.measure_default
 
-Edit RUN to inspect another supplied run. This launches one measurement job,
+Edit RUN to inspect another of your runs. This launches one measurement job,
 then writes the returned measurements locally; it does not train a model.
 """
 import os
 from pathlib import Path
 import torch
 
+from utils import MODEL_DIR
+
 RUN = 'a4-d8-lr0.003'
-REFERENCE_ROOT = Path(os.environ.get('A4_REFERENCE_ROOT', '/root/shared_data/a4_stability'))
+REFERENCE_ROOT = Path(os.environ.get('A4_REFERENCE_ROOT', MODEL_DIR))
 OUTPUT = Path('results/a4_stability') / f'{RUN}.json'
 
 
@@ -30,10 +32,7 @@ def measure(run=RUN, root=REFERENCE_ROOT, device='cuda'):
 
 
 if __name__ == '__main__':
-    import modal
-    from modal_utils import app, build_image, VOLUME_MOUNTS, MODAL_ENVIRONMENT
+    from cluster.launch import run_and_wait
     from .diagnostics import save
-    probe = app.function(image=build_image(), volumes=VOLUME_MOUNTS, gpu='H100')(measure)
-    with modal.enable_output(), app.run(environment_name=MODAL_ENVIRONMENT):
-        save(OUTPUT, probe.remote())
+    save(OUTPUT, run_and_wait('experiments.a4_stability.measure_default:measure', RUN, name='a4-measure'))
     print(OUTPUT)

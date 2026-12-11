@@ -2,15 +2,8 @@
 
 from __future__ import annotations
 
-import modal
-
+from cluster.launch import run_and_wait
 from data import DEFAULT_DATA_SEED, TRAIN_SPLIT_NAME, dclm_train_dataset, load_token_dataset
-from modal_utils import (
-    MODAL_ENVIRONMENT,
-    VOLUME_MOUNTS,
-    build_image,
-    timestamped_modal_app_name,
-)
 
 
 ROW_INDEX = 0
@@ -20,10 +13,6 @@ TOKENIZER_FILENAME = "fineweb_4096_bpe.model"
 TOKENIZER_SUBFOLDER = "tokenizers"
 
 
-app = modal.App("dl-alchemy-data-row-inspector")
-
-
-@app.function(image=build_image(), volumes=VOLUME_MOUNTS, timeout=10 * 60)
 def inspect_data_row():
     from huggingface_hub import hf_hub_download
     import sentencepiece as spm
@@ -54,12 +43,7 @@ def inspect_data_row():
 
 
 def main() -> None:
-    with modal.enable_output():
-        with app.run(
-            name=timestamped_modal_app_name("dl-alchemy-data-row-inspector"),
-            environment_name=MODAL_ENVIRONMENT,
-        ):
-            result = inspect_data_row.remote()
+    result = run_and_wait("scripts.inspect_data_row:inspect_data_row", name="inspect-data", gpus=0)
 
     print(f"Dataset path: {result['dataset_path']}")
     print("Token IDs:")

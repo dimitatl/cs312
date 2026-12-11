@@ -1,7 +1,7 @@
 # Assignment 5: capacity
 
 Start with the repository [setup guide](../../README.md). Run commands from the
-repository root, using your configured data, W&B project, and Modal environment.
+repository root, using your configured data and W&B project.
 
 | Problem | Implementation |
 |---|---|
@@ -22,8 +22,8 @@ locations below. The release is updated as additional trials finish; its
 manifest records the current counts and publication time.
 
 - Public W&B project: [hashimoto-group/public-alchemy-a5](https://wandb.ai/hashimoto-group/public-alchemy-a5/overview), tag `a5-capacity-v1`.
-- Modal environment: `cs312-shared-data`, volume: `hard-dl-dclm-v1`.
-- Read-only mount: `/root/shared_data/a5_capacity/v1`; its `manifest.json` lists
+- The manifest and checkpoints are on the course's Modal volume, which this setup cannot
+  read. To use a copy, set `A5_REFERENCE_ROOT` to it; its `manifest.json` lists
   public run links, architectures, learning rates, losses, metric histories,
   and retained checkpoint paths/checksums.
 
@@ -71,12 +71,9 @@ print(release['run_count'], release['checkpoint_count'], release['published_at']
 These calls read the mounted manifest and files without a W&B API request.
 For local copies, pass `root=...` to the loaders or set `A5_REFERENCE_ROOT`
 before importing. The loaders report a missing manifest explicitly.
-The Modal files require access to the course workspace; W&B curves are publicly
-readable without that access. Record the manifest publication time and run
+W&B curves are publicly readable. Record the manifest publication time and run
 cell IDs in your report. Checkpoint paths remain available across updates;
 `snapshots/` contains earlier manifest versions.
-Start a fresh Modal job to see a newer snapshot, or call
-`modal_utils.shared_data_volume.reload()` after closing open reference files.
 History `optimizer_step` is zero-based; `(optimizer_step + 1) * 64 * 1024`
 gives the number of training positions processed.
 If a logging outage required recovery, the run's `history_recovery` entry
@@ -91,10 +88,8 @@ Run this explicit plotting example from the repository root:
 uv run python -m experiments.a5_capacity.p1_depth_width
 ```
 
-It fetches only `manifest.json` from the shared Modal volume using a CPU worker,
-then saves **`plots/a5_capacity/loss_vs_parameters.png` locally**. It needs your
-configured Modal environment and course-workspace access; no GPU, W&B API call,
-checkpoint download, or new training is needed.
+It reads `manifest.json` from `A5_REFERENCE_ROOT`, then saves
+**`plots/a5_capacity/loss_vs_parameters.png`**. No GPU or training is needed.
 
 The plot has one color per width/depth ratio `W/D` and a logarithmic parameter
 axis. Faint points show all available LR trials; connected circles select the
@@ -104,10 +99,10 @@ output head. Selection includes trials whose checkpoints were pruned, unlike
 `best()`, which selects retained weights. The number of LR trials differs
 between shapes; these are the best **available** losses.
 
-With a local copy or mounted reference directory, use:
+With a local copy of the reference directory, use:
 
 ```bash
-A5_REFERENCE_ROOT=/path/to/a5_capacity/v1 uv run python -m experiments.a5_capacity.p1_depth_width --local
+A5_REFERENCE_ROOT=/path/to/a5_capacity/v1 uv run python -m experiments.a5_capacity.p1_depth_width
 ```
 
 The editable plotting function is in `p1_depth_width.py`; its core comparison is
@@ -138,7 +133,7 @@ Or select a variant directly:
 from experiments.a5_capacity.sweeps import config, launch_one
 
 launch_one('moe-learned', .003, dry_run=True)
-launch_one('moe-learned', .003)              # Modal H100.
+launch_one('moe-learned', .003)              # On RCP.
 launch_one('cplm-r64', .003, local=True)     # Local GPU.
 cfg = config('loop-r6', model_builder_kwargs=dict(
     passes=6, boundary_norm=True, recall=.5), run_name='a5-my-loop')
@@ -172,8 +167,8 @@ launch(cfg)  # Or train(cfg) locally.
 
 It draws independent uniform symbols for each sequence, repeats each 64 times,
 and uses one layer, four heads, 102,400 training sequences, 2,048 independent
-validation sequences, and 800 updates at batch 128. Modal regenerates these
-small datasets on the worker.
+validation sequences, and 800 updates at batch 128. Cluster jobs regenerate
+these small datasets.
 
 ## Measure checkpoints
 

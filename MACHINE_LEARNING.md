@@ -2,7 +2,7 @@
 
 This note describes the learning problem, model, data, and training recipe used
 in this repo. It is meant to help you understand what a run is optimizing. For
-Modal setup and commands, use [README.md](README.md).
+cluster setup and commands, use [README.md](README.md).
 
 ## Task
 

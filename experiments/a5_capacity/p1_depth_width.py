@@ -13,7 +13,7 @@ PUBLIC_PROJECT = 'hashimoto-group/public-alchemy-a5'
 PUBLIC_URL = 'https://wandb.ai/' + PUBLIC_PROJECT
 RELEASE_TAG = 'a5-capacity-v1'
 EXTREMES = {'deep_skinny': (62, 192), 'shallow_wide': (1, 1280)}
-SHARED_ROOT = Path(os.environ.get('A5_REFERENCE_ROOT', '/root/shared_data/a5_capacity/v1'))
+SHARED_ROOT = Path(os.environ.get('A5_REFERENCE_ROOT', 'data/a5_capacity/v1'))
 
 
 def architecture(depth=8, width=512, vocab=4096, context=1024):
@@ -43,8 +43,8 @@ def manifest(root=SHARED_ROOT):
     path = Path(root)/'manifest.json'
     if not path.exists():
         raise FileNotFoundError(
-            f'No A5 reference manifest at {path}. Mount the course shared-data volume '
-            'or set A5_REFERENCE_ROOT to a local copy; see README.md for the release location.')
+            f'No A5 reference manifest at {path}. The course publishes it only on its Modal '
+            f'volume; set A5_REFERENCE_ROOT to a copy. The curves are public at {PUBLIC_URL}')
     return json.loads(path.read_text())
 
 
@@ -144,18 +144,4 @@ def plot_loss_vs_parameters(release, output='plots/a5_capacity/loss_vs_parameter
 
 
 if __name__ == '__main__':
-    import argparse
-    parser = argparse.ArgumentParser(description='Plot the supplied losses against total parameters.')
-    parser.add_argument('--local', action='store_true', help='Read a mounted/local A5_REFERENCE_ROOT.')
-    args = parser.parse_args()
-    if args.local:
-        release = manifest()
-    else:
-        # Fetch just the manifest on a Modal CPU; draw and save the PNG locally.
-        import modal
-        from modal_utils import app, build_image, VOLUME_MOUNTS, MODAL_ENVIRONMENT
-        remote = app.function(image=build_image(), volumes=VOLUME_MOUNTS,
-                              cpu=1, memory=1024, timeout=300)(manifest)
-        with modal.enable_output(), app.run(environment_name=MODAL_ENVIRONMENT):
-            release = remote.remote()
-    plot_loss_vs_parameters(release)
+    plot_loss_vs_parameters(manifest())
